@@ -1,0 +1,5 @@
+*
+!Dockerfile.inventory-worker
+!requirements-inventory-worker.txt
+!inventory_worker_api.py
+!inventory_cost_analyzer.py

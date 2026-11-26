@@ -1,0 +1,80 @@
+{
+  "id": "ErrFlow2026Test1",
+  "name": "AI智慧盤點｜Docker錯誤通知",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "b0a1fd13-f7a7-4a3d-a9cc-2dbf9d06ef81",
+      "name": "接收 Workflow 錯誤",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        260,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const e = $input.first().json || {};\nconst execution = e.execution || {};\nconst err = execution.error || e.trigger?.error || e.error || {};\nconst workflow = e.workflow || {};\nconst esc = v => String(v ?? '未提供').replace(/[&<>\"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]));\nconst html = '<h2>盤點成本分析流程失敗</h2>' +\n  '<p><b>Workflow：</b>' + esc(workflow.name) + '</p>' +\n  '<p><b>最後執行節點：</b>' + esc(execution.lastNodeExecuted) + '</p>' +\n  '<p><b>錯誤訊息：</b>' + esc(err.message || e.message) + '</p>' +\n  '<p><b>執行 ID：</b>' + esc(execution.id) + '</p>' +\n  '<p><b>執行連結：</b>' + esc(execution.url) + '</p>' +\n  '<p>共用資料夾：C:\\\\InventorySystem（容器路徑 /inventory）。請先查看 Input、Report、Archive 與 n8n 執行紀錄，再修正後重跑。</p>';\nreturn [{json:{subject:'[n8n錯誤] ' + (workflow.name || 'AI智慧盤點與食材成本分析'), email_html:html}}];"
+      },
+      "id": "4558976d-040b-4108-8585-c6f2aa4ec6fe",
+      "name": "整理錯誤與追蹤資訊",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "sender@example.com",
+        "toEmail": "manager@example.com",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "html",
+        "html": "={{ $json.email_html }}",
+        "options": {}
+      },
+      "id": "ee1784b3-9635-42ed-a4f2-78f494bda9b8",
+      "name": "寄送錯誤通知",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        760,
+        300
+      ],
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "接收 Workflow 錯誤": {
+      "main": [
+        {
+          "node": "整理錯誤與追蹤資訊",
+          "type": "main",
+          "index": 0
+        }
+      ]
+    },
+    "整理錯誤與追蹤資訊": {
+      "main": [
+        {
+          "node": "寄送錯誤通知",
+          "type": "main",
+          "index": 0
+        }
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Taipei"
+  },
+  "active": false,
+  "versionId": "04a8664e-2d12-4176-b5de-ba24e8823651",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}

@@ -1,0 +1,35 @@
+{
+  "name": "一鍵盤點成本分析（本機 Docker）",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "7b48abaf-578a-4eaa-a8a6-f47afab0dd53",
+      "name": "手動開始分析",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [260, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8765/run",
+        "options": {"timeout": 300000}
+      },
+      "id": "df8d7d18-fdd1-4f44-9499-5c40bc5a00aa",
+      "name": "計算庫存與成本差異",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [520, 300]
+    }
+  ],
+  "connections": {
+    "手動開始分析": {
+      "main": [[{"node": "計算庫存與成本差異", "type": "main", "index": 0}]]
+    }
+  },
+  "active": false,
+  "settings": {"executionOrder": "v1"},
+  "versionId": "12700000-0000-4000-8000-000000000001",
+  "meta": {"templateCredsSetupCompleted": true},
+  "tags": []
+}

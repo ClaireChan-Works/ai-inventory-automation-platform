@@ -1,0 +1,421 @@
+{
+  "name": "AI智慧盤點｜一鍵啟動盤點分析",
+  "nodes": [
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "fe35ae7c-ae32-4a5e-a367-c0b36ff5e614",
+              "leftValue": "={{ String($json.path || '').toLowerCase().endsWith('.xlsx') && !String($json.path || '').split(/[\\\\/]/).pop().startsWith('~$') }}",
+              "rightValue": true,
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "17f259a1-564e-47fc-bac5-8dead58a8b24",
+      "name": "只處理正式 Excel1",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        -288
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "fdac5485-ceba-45ac-9796-f15166c29181",
+      "name": "略過其他檔案1",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        128,
+        -32
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const p = String($input.first().json.path || '').replace(/\\\\/g, '/');\nconst root = '/inventory/Input/';\nif (!p.toLowerCase().startsWith(root.toLowerCase())) throw new Error('待處理檔案不在 /inventory/Input');\nconst base = p.slice(root.length);\nif (base.includes('/') || !/^[\\p{L}\\p{N} _.-]+\\.xlsx$/iu.test(base) || base.startsWith('~$')) throw new Error('檔名不符合安全規則');\nreturn [{json:{source_path:p,source_name:base,relative_input:'Input/'+base}}];"
+      },
+      "id": "fdd9b779-2099-449d-b1ff-1b184247538c",
+      "name": "驗證路徑與檔名1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        208,
+        -288
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'http://inventory-cost-worker:8765/run?input_file=' + encodeURIComponent($('驗證路徑與檔名1').item.json.relative_input) }}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "id": "4f6db6ad-b5ae-4ad2-986b-4dcd6d769187",
+      "name": "執行 Python 分析（Docker Worker）1",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        368,
+        -288
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000
+    },
+    {
+      "parameters": {
+        "jsCode": "const r = $input.first().json;\nif (r.status !== 'success') throw new Error('Python worker 未回傳成功狀態');\nif (!r.report || !r.container_path || !r.summary) throw new Error('Worker 回傳缺少 report、container_path 或 summary');\nif (!/^庫存差異分析報表_\\d{8}_\\d{6}\\.xlsx$/u.test(String(r.report))) throw new Error('報表檔名格式不符實際 Python 輸出契約');\nif (!String(r.container_path).startsWith('/inventory/Input/')) throw new Error('報表不在來源 Input 資料夾');\nconst s = r.summary;\nfor (const k of ['period_start','period_end','shortage_count','surplus_count','net_variance_cost','absolute_variance_cost','top5']) if (s[k] === undefined || s[k] === null) throw new Error('報表摘要缺少欄位：' + k);\nif (!Array.isArray(s.top5)) throw new Error('Top 5 必須是報表明細擷取結果');\nreturn [{json: {input_file:r.input_file, report_name:r.report, report_path:r.container_path, summary:s}}];"
+      },
+      "id": "75273897-fd08-4781-9fc1-b901c6af768a",
+      "name": "驗證報表與摘要契約1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        528,
+        -288
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://inventory-cost-worker:8765/archive",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {input_file: $('驗證報表與摘要契約1').item.json.input_file, report_name: $('驗證報表與摘要契約1').item.json.report_name} }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "6268e503-686c-4b17-bf11-2004c7ceeb57",
+      "name": "歸檔報表與來源檔1",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        704,
+        -288
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const a = $input.first().json;\nconst r = $('驗證報表與摘要契約1').item.json;\nif (a.status !== 'success' || !a.report_path || !a.archive_path) throw new Error('檔案歸檔未完整完成');\nreturn [{json: {report_path:a.report_path, report_name:a.report_name, archive_path:a.archive_path, summary:r.summary}}];"
+      },
+      "id": "63681bd1-ce9b-43a6-b8a8-ca26418d5417",
+      "name": "確認歸檔結果1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        864,
+        -288
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/chat/completions",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ {model: 'gpt-4o-mini', response_format: {type: 'json_object'}, temperature: 0.2, messages: [{role: 'system', content: '你是餐飲營運分析助理。資料來自 Python 報表，只能依據提供的欄位和數值撰寫繁體中文主管摘要及改善建議。不得重新計算或推估任何庫存、數量、金額、期間、品項或排名；不得捏造成因。資料不足時明確寫出資料不足。只回傳 JSON：executive_summary（字串）、priority_actions（最多3個物件，欄位 action、reason、verification）。'}, {role: 'user', content: '請根據以下由報表擷取的數據，提供主管摘要及可驗證的改善建議；數字和 Top 5 必須原樣沿用：' + JSON.stringify($json.summary)}]}}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "bce9337b-f703-4021-9c33-b2b82f044c1e",
+      "name": "OpenAI 主管摘要1",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1008,
+        -288
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = String($input.first().json.choices?.[0]?.message?.content || '');\nlet ai;\ntry { ai = JSON.parse(raw); } catch { throw new Error('OpenAI 回應不是 JSON'); }\nif (typeof ai.executive_summary !== 'string' || !Array.isArray(ai.priority_actions)) throw new Error('OpenAI 回應欄位不符合契約');\nconst p = $('確認歸檔結果1').item.json;\nconst s = p.summary;\nconst esc = v => String(v ?? '資料不足').replace(/[&<>\"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]));\nconst rows = (s.top5 || []).map(x => '<tr><td>' + esc(x.item_code) + '</td><td>' + esc(x.item_name) + '</td><td>' + esc(x.variance_qty) + '</td><td>' + esc(x.variance_cost) + '</td><td>' + esc(x.status) + '</td></tr>').join('');\nconst actions = ai.priority_actions.slice(0,3).map(x => '<li><b>' + esc(x.action) + '</b>：' + esc(x.reason) + '（驗證：' + esc(x.verification) + '）</li>').join('');\nconst html = '<h2>AI 智慧盤點與食材成本分析</h2><p><b>分析期間：</b>' + esc(s.period_start) + ' 至 ' + esc(s.period_end) + '</p><ul><li>短少品項數：' + esc(s.shortage_count) + '</li><li>溢餘品項數：' + esc(s.surplus_count) + '</li><li>差異成本淨額：' + esc(s.net_variance_cost) + '</li><li>絕對差異成本：' + esc(s.absolute_variance_cost) + '</li></ul><h3>差異成本 Top 5（依報表已計算金額排序）</h3><table border=\"1\" cellpadding=\"6\" cellspacing=\"0\"><tr><th>品號</th><th>品名</th><th>差異量</th><th>差異成本</th><th>狀態</th></tr>' + rows + '</table><h3>主管摘要</h3><p>' + esc(ai.executive_summary) + '</p><h3>優先改善建議</h3><ol>' + actions + '</ol><p>完整報表如附件；數值與排名以 Python 報表為準。</p>';\nreturn [{json:{subject:'[盤點成本分析] ' + s.period_start + ' 至 ' + s.period_end, email_html:html, report_path:p.report_path, report_name:p.report_name}}];"
+      },
+      "id": "82d0957a-699f-4eee-a719-e7563b3b856a",
+      "name": "組成主管 Email1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1184,
+        -288
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ 'http://inventory-cost-worker:8765/download/' + encodeURIComponent($json.report_name) }}",
+        "options": {
+          "timeout": 60000,
+          "response": {
+            "response": {
+              "responseFormat": "file",
+              "outputPropertyName": "data"
+            }
+          }
+        }
+      },
+      "id": "e3d046ca-9036-43d4-852c-d216c0842292",
+      "name": "下載 Report 報表附件1",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1344,
+        -288
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "sender@example.com",
+        "toEmail": "manager@example.com",
+        "subject": "={{ $('組成主管 Email1').item.json.subject }}",
+        "html": "={{ $('組成主管 Email1').item.json.email_html }}",
+        "options": {
+          "attachments": "data"
+        }
+      },
+      "id": "7454ffa0-cbf1-4bfd-913b-fae982de7af4",
+      "name": "寄送盤點報表與摘要1",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.1,
+      "position": [
+        1504,
+        -288
+      ],
+      "webhookId": "b3c94996-3c03-4b3c-808b-138c2a42de08",
+      "credentials": {
+        "smtp": {
+          "id": "xSj6AQTED2GspAz6",
+          "name": "SMTP account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -176,
+        -288
+      ],
+      "id": "910ba2a8-5752-4e2c-9d9f-83fb39f48b60",
+      "name": "開始計算盤點結果"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const result = $input.first().json || {};\nconst files = Array.isArray(result.files) ? result.files : [];\nif (files.length === 0) return [{json:{path:'', noFiles:true}}];\n// 每次手動啟動只處理最早一份待盤點活頁簿，避免報表秒級檔名衝突。\nreturn [{json:files[0], pairedItem:{item:0}}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -16,
+        -96
+      ],
+      "id": "d19c7904-c890-4c8c-87a6-d51f951a2591",
+      "name": "展開待處理 Excel"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "http://inventory-cost-worker:8765/inputs",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "37b71cf2-c3c7-41df-bd2d-2cdbf3152a88",
+      "name": "掃描盤點資料接收點",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -368,
+        -288
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 1000,
+      "onError": "stopWorkflow"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "開始計算盤點結果": {
+      "main": [
+        [
+          {
+            "node": "掃描盤點資料接收點",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "掃描盤點資料接收點": {
+      "main": [
+        [
+          {
+            "node": "展開待處理 Excel",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "展開待處理 Excel": {
+      "main": [
+        [
+          {
+            "node": "只處理正式 Excel1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "只處理正式 Excel1": {
+      "main": [
+        [
+          {
+            "node": "驗證路徑與檔名1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "略過其他檔案1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "驗證路徑與檔名1": {
+      "main": [
+        [
+          {
+            "node": "執行 Python 分析（Docker Worker）1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "執行 Python 分析（Docker Worker）1": {
+      "main": [
+        [
+          {
+            "node": "驗證報表與摘要契約1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "驗證報表與摘要契約1": {
+      "main": [
+        [
+          {
+            "node": "歸檔報表與來源檔1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "歸檔報表與來源檔1": {
+      "main": [
+        [
+          {
+            "node": "確認歸檔結果1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "確認歸檔結果1": {
+      "main": [
+        [
+          {
+            "node": "OpenAI 主管摘要1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI 主管摘要1": {
+      "main": [
+        [
+          {
+            "node": "組成主管 Email1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "組成主管 Email1": {
+      "main": [
+        [
+          {
+            "node": "下載 Report 報表附件1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "下載 Report 報表附件1": {
+      "main": [
+        [
+          {
+            "node": "寄送盤點報表與摘要1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "xpfPCmGbBfbaYTFc",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "versionId": "c67878ff-3141-42ce-910c-6757b187ddaf",
+  "meta": {
+    "instanceId": "378da554ed07828101fd672949983d8f3094d8ced63a73a197d98239ed8fec1d"
+  },
+  "nodeGroups": [],
+  "id": "fkRyhePxP5fCwzXC",
+  "tags": []
+}

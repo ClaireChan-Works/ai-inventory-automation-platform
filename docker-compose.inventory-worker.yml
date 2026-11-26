@@ -1,0 +1,20 @@
+services:
+  inventory-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.inventory-worker
+    container_name: inventory-cost-worker
+    ports:
+      - "127.0.0.1:8765:8765"
+    environment:
+      INVENTORY_DATA_DIR: /inventory
+    volumes:
+      - C:/InventorySystem:/inventory
+    restart: unless-stopped
+    networks:
+      - n8n-local
+
+networks:
+  n8n-local:
+    external: true
+    name: n8n-local_default
