@@ -1,5 +1,3 @@
-# ai-inventory-automation-platform
-Automated inventory discrepancy analysis and management reporting system using Python, n8n, OpenAI, and Excel.
 # AI 智慧盤點與食材成本分析自動化工作流
 
 針對餐飲與門市營運場景打造的自動化盤點分析系統，整合 **n8n 工作流編排**、**Python 差異與成本分析 Worker（Docker）** 與 **OpenAI API（`gpt-4o-mini`）**，建立從檔案掃描、格式與路徑防呆、差異計算、歸檔確認、主管摘要生成到報表與摘要寄送的完整自動化閉環。
