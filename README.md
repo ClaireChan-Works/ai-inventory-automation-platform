@@ -2,6 +2,10 @@
 
 針對餐飲與門市營運場景打造的自動化盤點分析系統，整合 **n8n 工作流編排**、**Python 差異與成本分析 Worker（Docker）** 與 **OpenAI API（`gpt-4o-mini`）**，建立從檔案掃描、格式與路徑防呆、差異計算、歸檔確認、主管摘要生成到報表與摘要寄送的完整自動化閉環。
 
+## 專案架構圖
+<img width="1666" height="635" alt="image" src="https://github.com/user-attachments/assets/a05bd2d5-281b-43e0-9aaf-9106dc0212e9" />
+
+
 ## 系統架構與設計亮點
 
 - **檔案掃描與格式防呆**：檢查 `/inventory/Input/` 檔案位置與命名規範，自動排除 Excel 暫存檔（`~$` 開頭），區分正式盤點 Excel 與非正式／錯放檔案。
