@@ -4,6 +4,8 @@ COPY requirements-inventory-worker.txt requirements.txt
 RUN pip install --no-cache-dir -r requirements.txt
 COPY inventory_worker_api.py /app/inventory_worker_api.py
 COPY inventory_cost_analyzer.py /app/inventory_cost_analyzer.py
+COPY validate_input_routing.py /app/validate_input_routing.py
+COPY 測試資料/工作流分流測試/ /app/test_fixtures/
 EXPOSE 8765
 CMD ["uvicorn", "inventory_worker_api:app", "--host", "0.0.0.0", "--port", "8765"]
 

@@ -19,7 +19,7 @@
 - **檔案掃描與格式防呆**：檢查 `/inventory/Input/` 檔案位置與命名規範，自動排除 Excel 暫存檔（`~$` 開頭），區分正式盤點 Excel 與非正式／錯放檔案。
 - **確定性數值分析（Python Worker）**：由獨立容器化 Python 服務（`inventory-cost-worker`）負責盤點差異、短少／溢餘品項與差異成本計算，確保數值運算精準可重現，不依賴 LLM 算數。
 - **結構化主管摘要與行動建議（LLM）**：將 Python 產出的統計結果交由 `gpt-4o-mini` 產生繁體中文主管摘要與改善建議，並透過提示詞限制僅依據報表數值輸出、避免模型自行推估。
-- **歸檔確認與報表寄送**：完成來源檔與分析報表歸檔及狀態確認後，讀取報表附件並寄出通知信，確保每次分析皆留存可追溯紀錄。
+- **歸檔確認與報表寄送**：完成來源檔與分析報表歸檔及狀態確認後，讀取報表附件並寄出通知信，確保每次分析皆留存可追溯紀錄。若 OneDrive 暫時拒絕移除來源檔，Worker 會驗證歸檔副本並以雜湊去重，避免再次分析或重複寄信。
 
 ## 使用前資料規範（Input Data Requirements）
 
@@ -30,6 +30,14 @@
 3. **路徑與檔名限制**：
    - 檔案須為 `.xlsx` 格式，直接放置於 `/inventory/Input/` 第一層目錄（不支援子資料夾掃描）。
    - 檔名僅允許中文、英文、數字、空白、`_`、`-`、`.`，並自動排除 `~$` 開頭的 Excel 暫存檔。
+
+## Input 自動偵測與檔案分流
+
+- **唯一入口**：專案根目錄 `Input/` 是使用者放檔案的入口；`.env` 的 `INVENTORY_HOST_DIR=.` 會讓 Docker Worker 從專案根目錄掛載各個資料作業資料夾。Worker 只會看到 `Input/`、`Report/`、`Archive/`、`Quarantine/`、`Demo/`、`Logs/`，不會掛載 `.env` 或整個原始碼目錄。重新建立 Worker 後，n8n 與 Worker 便會讀取同一個 `Input/`。
+- **自動啟動**：主工作流保留手動觸發，並新增每分鐘一次的 Schedule Trigger。匯入更新後需啟用工作流，排程才會開始執行。
+- **自動辨識**：`DEMO_`、`示意_`、`範例_` 開頭的 `.xlsx` 會移到 `Demo/` 並記錄為 `skipped_demo`；不符合盤點工作表／欄位契約的 Excel，以及非 Excel 檔會移到 `Quarantine/`；通過契約的盤點檔才交給 Python。
+- **資料品質阻斷**：重複 SKU 等阻斷型檢核會將來源檔移到 `Quarantine/`，記錄 `dq_blocked`，不產生成本報表，也不讓排程每分鐘重複處理同一檔案。
+- **測試資料**：案例檔與操作方式見 `測試資料/工作流分流測試/測試案例說明.md`。請一次只將一個案例複製到 `Input/`，測試環境維持 `APP_MODE=test`。
 
 ## 技術棧
 
@@ -43,10 +51,21 @@
 - **敏感資訊抽離**：本專案上傳前已完成去敏處理，移除所有真實信箱、API Key 與本機個人路徑；寄信節點與 API 驗證皆改採範例地址或環境變數注入。
 - **檔案追蹤排除**：已透過 `.gitignore` 排除 `.env`、憑證與金鑰檔、SQLite 資料庫、Python 快取，以及實際產出的盤點報表與歸檔資料夾。
 - **快速套用步驟**：
-  1. 啟動 Docker 環境並確認 `inventory-cost-worker` 服務正常運作。
-  2. 將工作流 JSON（如 `n8n_InventorySystem_Main.json`）匯入 n8n。
-  3. 在 n8n 設定 OpenAI API 與寄信（SMTP / Gmail）Credentials，並將寄信節點的收件人替換為實際測試信箱。
-  4. 依上述資料規範將盤點 `.xlsx` 放入 `/inventory/Input/` 即可執行測試。
+  1. 複製 `.env.example` 為本機 `.env`，維持 `APP_MODE=test`，並設定 `INVENTORY_HOST_DIR=.`。
+  2. 第一次從舊版 Worker 升級時，先用 `docker inspect inventory-cost-worker` 確認舊容器掛載的是主機資料夾，再執行 `docker rm -f inventory-cost-worker` 移除舊容器（不要加 `-v`；主機掛載資料會保留）。之後在專案目錄執行 `docker compose -f docker-compose.inventory-worker.yml up -d --build`。
+  3. 將 `n8n_InventorySystem_Main1201102.json` 與 `n8n_InventorySystem_ErrorHandler12011.json` 匯入 n8n，設定 Error Workflow、OpenAI 與寄信 Credentials、測試收件者，再啟用主工作流的每分鐘排程。
+  4. 依上述欄位契約將 `.xlsx` 放入專案根目錄 `Input/`。測試案例與預期結果見 `測試資料/工作流分流測試/測試案例說明.md`。
+
+## 測試驗證
+
+在已安裝 `requirements-inventory-worker.txt` 套件的 Python 環境執行：
+
+```powershell
+python validate_input_routing.py
+python validate_dq_test_workbooks.py
+```
+
+兩個驗證程式只會在系統暫存目錄建立隔離測試副本，不會搬動專案 `Input/` 內的使用者檔案，也不會將測試結果寫入正式日誌或測試資料夾。
 
 ## 後續擴充方向
 

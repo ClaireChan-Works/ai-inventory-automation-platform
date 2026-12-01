@@ -3,3 +3,7 @@
 !requirements-inventory-worker.txt
 !inventory_worker_api.py
 !inventory_cost_analyzer.py
+!validate_input_routing.py
+!測試資料/
+!測試資料/工作流分流測試/
+!測試資料/工作流分流測試/**

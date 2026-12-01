@@ -3,16 +3,26 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.inventory-worker
-    container_name: inventory-cost-worker
     ports:
       - "127.0.0.1:8765:8765"
     environment:
       INVENTORY_DATA_DIR: /inventory
+      APP_MODE: ${APP_MODE:-test}
+      INVENTORY_MASTER_FILE: ${INVENTORY_MASTER_FILE:-}
+      DQ_DUPLICATE_SKU_POLICY: ${DQ_DUPLICATE_SKU_POLICY:-block}
+      DEMO_FILE_PREFIXES: ${DEMO_FILE_PREFIXES:-DEMO_,示意_,範例_}
     volumes:
-      - C:/InventorySystem:/inventory
+      - ${INVENTORY_HOST_DIR:?Set INVENTORY_HOST_DIR in the local environment}/Input:/inventory/Input
+      - ${INVENTORY_HOST_DIR:?Set INVENTORY_HOST_DIR in the local environment}/Report:/inventory/Report
+      - ${INVENTORY_HOST_DIR:?Set INVENTORY_HOST_DIR in the local environment}/Archive:/inventory/Archive
+      - ${INVENTORY_HOST_DIR:?Set INVENTORY_HOST_DIR in the local environment}/Quarantine:/inventory/Quarantine
+      - ${INVENTORY_HOST_DIR:?Set INVENTORY_HOST_DIR in the local environment}/Demo:/inventory/Demo
+      - ${INVENTORY_HOST_DIR:?Set INVENTORY_HOST_DIR in the local environment}/Logs:/inventory/Logs
     restart: unless-stopped
     networks:
-      - n8n-local
+      n8n-local:
+        aliases:
+          - inventory-cost-worker
 
 networks:
   n8n-local:

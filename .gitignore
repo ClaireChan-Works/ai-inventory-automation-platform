@@ -1,4 +1,4 @@
-# Local secrets and credentials
+# Local configuration, credentials, and private runtime data
 .env
 .env.*
 !.env.example
@@ -6,25 +6,65 @@
 *credentials*.json
 *secret*.json
 *token*.json
-
-# Generated analysis artifacts and runtime files
-庫存差異分析報表*.xlsx
-Report/
-Archive/
-__pycache__/
-*.py[cod]
-
-# Local editor / OS files
-.DS_Store
-Thumbs.db
-desktop.ini
-# n8n exports, certificates, and local databases
-credentials/
-.n8n/
-n8n-encryption-key*
 *.pem
 *.key
 *.p12
 *.pfx
-*.sqlite
-*.sqlite3
+
+# Runtime folders: keep only empty markers needed for Docker bind mounts
+Input/*
+!Input/.gitkeep
+Logs/*
+!Logs/.gitkeep
+Report/*
+!Report/.gitkeep
+Archive/*
+!Archive/.gitkeep
+Quarantine/*
+!Quarantine/.gitkeep
+Demo/*
+!Demo/.gitkeep
+execution_log.jsonl
+*.log
+
+# Local source workbooks and generated reports at the repository root
+/*.xlsx
+/*.xls
+/*.xlsm
+庫存差異分析報表*.xlsx
+
+# TestData contains legacy/user-provided files; allow only anonymized fixtures
+/測試資料/*
+!/測試資料/DQ_異常整合測試.xlsx
+!/測試資料/DQ_主檔不存在測試.xlsx
+!/測試資料/DQ_警示續算測試.xlsx
+!/測試資料/工作流分流測試/
+測試資料/工作流分流測試/*
+!測試資料/工作流分流測試/**
+測試資料/DQ_驗證結果.json
+測試資料/庫存差異分析報表*.xlsx
+
+# Jupyter exports, caches, build output, and local environments
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+venv/
+node_modules/
+*.py[cod]
+*.ipynb
+*.html
+*_files/
+/%run*
+/一鍵開始分析.bat
+/使用說明.txt
+/n8n_一鍵盤點成本分析.json
+/n8n_測試用盤點流程.json
+/第一階段工作流優化說明.md
+/第二階段工作流優化說明.md
+/第三階段資料品質檢核說明.md
+/n8n_作品集Workflow設計說明.md
+.DS_Store
+Thumbs.db
+desktop.ini
