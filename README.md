@@ -6,7 +6,8 @@
 
 ## 專案架構圖
 
-<img width="1137" height="522" alt="image" src="https://github.com/user-attachments/assets/7e9180c4-dd2b-4066-822a-f192116db56d" />
+<img width="1555" height="673" alt="image" src="https://github.com/user-attachments/assets/d335f6fe-7195-4916-81cf-2e14f0f3aeb5" />
+
 <!-- 可在此放入系統架構圖或流程圖 -->
 
 ## 專案背景
